@@ -9,4 +9,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Added the `evalrun` CLI: YAML eval datasets with equals/contains/regex/json-schema/max-length assertions, an optional LLM judge, replay-only provider fixtures, pass-rate thresholds with non-zero exit codes, `compare` mode with per-case deltas and HTML reports.
 - Initial project structure from the factory utility template.

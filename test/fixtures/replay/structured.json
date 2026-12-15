@@ -1,0 +1,6 @@
+{
+  "prompt": "Return a JSON object with the key status set to ok.",
+  "text": "{\"status\": \"ok\"}",
+  "costUsd": 0.0003,
+  "latencyMs": 90
+}

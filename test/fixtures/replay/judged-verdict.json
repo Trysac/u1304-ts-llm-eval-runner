@@ -1,0 +1,7 @@
+{
+  "scope": "judge",
+  "prompt": "You are an evaluation judge for a language model.\nCompare the model output against the rubric and reply with exactly one JSON object of the form {\"pass\": true, \"reason\": \"why\"}.\nRubric: The sentence mentions evaporation and rain.\nOutput: The sun evaporates water and it falls back to earth as rain.",
+  "text": "{\"pass\": true, \"reason\": \"mentions evaporation and rain\"}",
+  "costUsd": 0.0002,
+  "latencyMs": 60
+}

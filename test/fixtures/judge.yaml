@@ -1,0 +1,8 @@
+# Dataset exercising the optional LLM judge assertion.
+threshold: 1
+cases:
+  - id: judged
+    prompt: "Write a one-sentence summary of the water cycle."
+    assertions:
+      - type: judge
+        rubric: "The sentence mentions evaporation and rain."

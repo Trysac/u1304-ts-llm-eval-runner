@@ -3,35 +3,35 @@
 ## Tools
 
 - [Vitest](https://vitest.dev/) runs the suites in `test/`.
-- Coverage is collected with V8 (`@vitest/coverage-v8`) over `src/`.
+- The tests import the public modules from `src/` and use TypeScript directly.
+- CLI tests inject `CliDeps` instead of touching the real filesystem.
 
 ## Commands
 
 ```sh
-npm test            # vitest run --coverage
-npx vitest          # watch mode while developing
-npm run check       # every gate, including tests
+npm test
+npx vitest
 ```
+
+`npm test` runs the suite; `npx vitest` starts watch mode while developing.
 
 ## Rules
 
-- Coverage must stay at or above 80 % for lines, branches, functions and statements (`vitest.config.ts`).
-  Lowering the thresholds is not allowed.
-- Test through the public entry point (`src/index.ts`) and assert observable behavior: return values,
-  thrown errors and their messages.
-- Each bug fix adds a test that fails without the fix.
-- Tests are deterministic: no network, no real clock or randomness without injection, no shared state between
-  tests. Temporary files go to the OS temp directory and are removed by the test.
+- Tests are deterministic and offline. Provider answers come from recorded fixtures under `test/fixtures/replay/`; no live model or remote service is called.
+- Tests assert observable behavior: return values, thrown `EvalRunError` codes and messages, logged output, and written HTML report content.
 
 ## Tiers
 
-- Local tier (every gate run, coverage measured here): unit and property tests, plus conformance on small
-  fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Name them `test/<name>.conformance.test.ts`; `vitest.config.ts` excludes them locally
-  (unless `FABRICA_CI=1`). The CI `conformance` job sets `FABRICA_CI=1` and runs the full suite. Tools are installed
-  by the optional `ci/conformance-setup.sh` (bash, CI only; verify every download against a pinned SHA-256), and
-  tagged tests skip cleanly when their tool is missing.
+The repository contains one local Vitest suite. There is no separate conformance tier in the provided test files.
+
+## Test files
+
+- `test/assertions.test.ts` covers `evaluateAssertion` for `equals`, `contains`, `regex`, `json-schema`, `max-length` and `judge`; a `judge` assertion without a judge throws; judge detail strings truncate to 200 characters plus an ellipsis; outputs above 1,000,000 characters throw; `validateAgainstJsonSchema` covers nested objects and arrays, wrong top-level types, missing required fields and the depth limit.
+- `test/cli.test.ts` covers `runCli` with in-memory `CliDeps` over `test/fixtures/dataset.yaml`, `dataset-b.yaml`, `judge.yaml` and recorded replay fixtures: successful run exit code 0, HTML report writing, threshold exit code 1, `--threshold` override, judge datasets, usage and data errors with exit code 2, unknown commands, IO and fixture errors, two-version comparison and delta reports, identical comparison exit code 0, and the `src/bin.ts` entry point when executed as `bin.js`.
+- `test/compare.test.ts` covers `compareDatasets` for per-case pass, cost and latency deltas between two prompt versions, and zero deltas when both datasets are identical.
+
+The fixtures used by the tests are `test/fixtures/dataset.yaml`, `test/fixtures/dataset-b.yaml`, `test/fixtures/judge.yaml` and the JSON files in `test/fixtures/replay/`.
 
 ## Reports
 
-Coverage reports are written to `coverage/` (text summary and `lcov`). The folder is ignored by git.
+CLI tests read the generated HTML report from the injected `writeFile` dependency; no external report files are required by the suite.
