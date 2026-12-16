@@ -1,0 +1,17 @@
+# Alternative prompt version used for comparisons.
+threshold: 0.75
+variables:
+  tone: formal
+cases:
+  - id: greeting
+    prompt: "Greet ${name} in a ${tone} way, and keep it short."
+    variables:
+      name: Ada
+    assertions:
+      - type: contains
+        expected: "Hello"
+  - id: refusal
+    prompt: "Answer with the single word no."
+    assertions:
+      - type: equals
+        expected: "no."

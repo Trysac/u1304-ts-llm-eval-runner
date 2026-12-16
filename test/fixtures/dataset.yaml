@@ -1,0 +1,30 @@
+# Sample evaluation dataset for the greeting prompt.
+threshold: 0.75
+variables:
+  tone: formal
+cases:
+  - id: greeting
+    prompt: "Greet ${name} in a ${tone} way."
+    variables:
+      name: Ada
+    assertions:
+      - type: contains
+        expected: "Hello"
+      - type: max-length
+        value: 100
+  - id: refusal
+    prompt: "Answer with the single word no."
+    assertions:
+      - type: equals
+        expected: "no"
+  - id: structured
+    prompt: "Return a JSON object with the key status set to ok."
+    assertions:
+      - type: json-schema
+        schema:
+          type: object
+          required:
+            - status
+          properties:
+            status:
+              type: string

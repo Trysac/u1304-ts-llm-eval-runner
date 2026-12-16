@@ -20,4 +20,4 @@
 | Shell scripts for gates | Not portable to Windows; the gate runner is a Node script. |
 | Bundlers (tsup, Rollup) | Unneeded for a small ESM library; `tsc` emits what is published. |
 
-Add a row whenever a dependency or tool is added or rejected.
+The runtime dependency allow-list is empty; this table records the toolchain and rejected alternatives.

@@ -1,0 +1,6 @@
+{
+  "prompt": "Greet Ada in a formal way, and keep it short.",
+  "text": "Hello, Ada.",
+  "costUsd": 0.0002,
+  "latencyMs": 50
+}

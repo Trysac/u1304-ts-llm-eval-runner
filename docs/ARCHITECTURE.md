@@ -2,29 +2,27 @@
 
 ## Overview
 
-`@trysac/ts-llm-eval-runner` is a small, dependency-free TypeScript library published to npm as ES modules with type
-declarations. Node CLI that runs prompt evals from YAML datasets with deterministic assertions, optional LLM judge, cost and latency per case and an HTML report
+`@trysac/ts-llm-eval-runner` evaluates prompt versions from YAML datasets, fully offline in the CLI, and reports pass rate, cost and latency per case. Provider calls are answered exclusively from recorded fixtures.
 
-## Modules
+## Module map
 
-| Module | Responsibility |
+| Path | Responsibility |
 |---|---|
-| `src/index.ts` | Public API. Everything consumers import is exported from here. |
-
-Add a row when you add a module. Internal modules are not re-exported unless they are part of the public API.
-
-## Boundaries
-
-- No runtime dependencies by default; any addition is justified in [STACK.md](STACK.md).
-- No I/O at import time. Functions are pure unless their documentation says otherwise.
-- Errors are thrown as built-in error types (`TypeError`, `RangeError`) with actionable messages.
-
-## Build and distribution
-
-`npm run build` compiles `src/` to `dist/` with `tsconfig.build.json`. Only `dist/` is published
-(`files` in `package.json`).
+| `src/yaml.ts` | Indentation-based YAML subset parser (mappings, sequences, scalars, comments). |
+| `src/schema.ts` | Dataset validation, variable substitution. |
+| `src/assertions.ts` | equals, contains, regex, json-schema, max-length and judge assertions; minimal JSON Schema subset validator. |
+| `src/provider.ts` | Replay and recording providers; sha256 fixture keys. |
+| `src/judge.ts` | Judge prompt builder, verdict parser, judge factory. |
+| `src/runner.ts` | Dataset execution and pass-rate computation. |
+| `src/compare.ts` | Two-version comparison with per-case deltas. |
+| `src/report.ts` | Escaped HTML reports. |
+| `src/cli.ts` | Argument parsing, file IO, exit codes. |
+| `src/bin.ts` | Executable entry point (`node dist/bin.js`). |
 
 ## Decisions
 
-Architectural decisions are recorded in [decisions/](decisions/), starting with
-[0001](decisions/0001-record-architecture-decisions.md).
+- **Zero runtime dependencies.** The dependency allow-list for this project is empty, so the YAML loader is a purpose-built subset parser instead of a full YAML library. Supported: block mappings, block sequences, quoted and plain scalars, comments. Unsupported: flow style, anchors, aliases, multi-line scalars, tabs in indentation.
+- **Replay-first providers.** `--replay` is required; fixture keys are the scope plus the sha256 of the scope and exact prompt joined by a newline, so a changed prompt fails loudly with `EVALRUN_FIXTURE_MISSING` instead of silently calling a live model. Tests use replay only.
+- **One error type.** All failures raise `EvalRunError` with a stable machine-readable `code`: `EVALRUN_YAML`, `EVALRUN_DATASET`, `EVALRUN_ASSERTION`, `EVALRUN_PROMPT`, `EVALRUN_VARIABLE`, `EVALRUN_FIXTURE`, `EVALRUN_FIXTURE_MISSING`, `EVALRUN_JUDGE`, `EVALRUN_IO` and `EVALRUN_USAGE`.
+- **Limits.** YAML input 1,000,000 bytes, YAML depth 32, prompts 100,000 characters, model output 1,000,000 characters, 10,000 cases, 1,000 assertions per case, 10,000 fixtures, JSON Schema depth 32, judge replies 100,000 characters. Error messages never include more than 200 characters of input.
+- **CLI entry point.** `package.json` is factory-owned, so no `bin` field is registered; the executable is `node dist/bin.js`, which delegates to the exported `runCli` with injectable IO for deterministic tests.

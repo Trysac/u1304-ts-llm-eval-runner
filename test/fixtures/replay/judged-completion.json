@@ -1,0 +1,6 @@
+{
+  "prompt": "Write a one-sentence summary of the water cycle.",
+  "text": "The sun evaporates water and it falls back to earth as rain.",
+  "costUsd": 0.0002,
+  "latencyMs": 80
+}
