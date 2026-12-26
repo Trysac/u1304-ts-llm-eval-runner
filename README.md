@@ -5,7 +5,8 @@ A Node CLI and TypeScript library that runs prompt evaluations from YAML dataset
 ## Install
 
 ```sh
-npm install @trysac/ts-llm-eval-runner
+git clone https://github.com/Trysac/u1304-ts-llm-eval-runner.git
+cd u1304-ts-llm-eval-runner && npm ci && npm run build
 ```
 
 Node.js 20+ is required. The package has no runtime dependencies.
@@ -20,7 +21,7 @@ node dist/bin.js run dataset.yaml --replay fixtures --report report.html
 node dist/bin.js compare a.yaml b.yaml --replay fixtures --report compare.html
 ```
 
-`--replay <dir>` is required: provider calls use recorded fixtures only. `--report <file>` writes an HTML report. `--threshold <0..1>` overrides the dataset `threshold`. The CLI usage text calls the command `evalrun`, but this repository registers no `bin` field; the executable is `node dist/bin.js`. Exit code is `0` on success, `1` when the pass rate is below the threshold, and `2` on usage or data errors. For `compare`, the exit code follows version B.
+`--replay <dir>` is required: provider calls use recorded fixtures only. `--report <file>` writes an HTML report. `--threshold <0..1>` overrides the dataset `threshold`. The CLI usage text calls the command `evalrun`, which is the name the `bin` field of `package.json` registers for `dist/bin.js`. Exit code is `0` on success, `1` when the pass rate is below the threshold, and `2` on usage or data errors. For `compare`, the exit code follows version B.
 
 ## Programmatic usage
 
