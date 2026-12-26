@@ -6,7 +6,9 @@ The threat model below covers the package and its users. The disclosure policy i
 
 ### Defended
 
-- The CLI `run` and `compare` commands require `--replay <fixtures-dir>`. Provider calls go through `createReplayProvider`, which answers only from recorded fixtures and throws `EVALRUN_FIXTURE_MISSING` when no record matches. The CLI has no live-provider path.
+- With `--replay` the CLI answers only from recorded fixtures and throws `EVALRUN_FIXTURE_MISSING` when no record matches. It contacts a server only with `--record`, and only the one in `EVALRUN_BASE_URL`.
+- The API key comes from `EVALRUN_API_KEY`, never from an argument. It is sent only over `https://` or to the same machine, redirects are refused, and it is never written to fixtures, reports or messages.
+- A reply of the server is limited to 8,000,000 bytes and 120 seconds. Error messages carry its status, not its text.
 - Fixtures are keyed by scope plus sha256 of the scope and exact prompt joined by a newline. Duplicate fixtures and stores above 10,000 records are rejected.
 - Input validation rejects malformed datasets, fixtures, assertions and variables with `EvalRunError` codes instead of continuing with partial data.
 - HTML reports escape `&`, `<`, `>`, `"` and `'` before writing case ids and failed assertion types into the document. Model output is not included in the report.
@@ -16,7 +18,7 @@ The threat model below covers the package and its users. The disclosure policy i
 
 ### Not defended
 
-- The library does not sandbox a caller-supplied `Provider`. `createRecordingProvider` wraps an upstream provider and calls it; only the CLI is replay-only.
+- The library does not sandbox a caller-supplied `Provider`. `createRecordingProvider` wraps an upstream provider and calls it; only `--replay` is offline.
 - `regex` assertions compile and run JavaScript regular expressions without a timeout. A dataset author can cause expensive matching (ReDoS) with a pathological pattern and input.
 - Fixtures are trusted local files. Their text is returned as model output and inserted into judge prompts; prompt injection against the judge is not prevented.
 - There is no authentication, authorization, encryption, secret store or multi-user isolation. The tool operates on local files and process output.
@@ -41,7 +43,8 @@ The threat model below covers the package and its users. The disclosure policy i
 
 ## Secrets
 
-- The package has no secret store and no credential loading. Datasets and fixtures are plain local files; do not place credentials in them.
+- The only credential is `EVALRUN_API_KEY`, read from the environment. Datasets and fixtures are plain local files; do not place credentials in them.
+- `--record` sends the prompts, and with a `judge` assertion the model output, to the configured server.
 - Error messages do not include prompt or model output text. Judge reasons are truncated to 200 characters before being shown in assertion details.
 
 ## Dependencies

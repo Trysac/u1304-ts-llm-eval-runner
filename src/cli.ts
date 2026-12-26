@@ -1,9 +1,10 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { compareDatasets } from "./compare.js";
 import { EvalRunError } from "./errors.js";
 import type { Judge } from "./judge.js";
 import { createJudge } from "./judge.js";
-import type { FixtureRecord } from "./provider.js";
+import { createFillingProvider, createOpenAiProvider } from "./openai.js";
+import type { FixtureRecord, Provider } from "./provider.js";
 import { createReplayProvider, parseFixtureRecord } from "./provider.js";
 import { renderComparisonReport, renderRunReport } from "./report.js";
 import type { RunOptions } from "./runner.js";
@@ -17,6 +18,10 @@ export interface CliDeps {
   readdir(path: string): Promise<string[]>;
   writeFile(path: string, content: string): Promise<void>;
   log(message: string): void;
+  /** Creates a directory and its parents. Needed by `--record`. */
+  mkdir?(path: string): Promise<void>;
+  /** Environment variables. Needed by `--record`. */
+  env?: Readonly<Record<string, string | undefined>>;
 }
 
 /** Default IO dependencies backed by `node:fs/promises` and `console.log`. */
@@ -25,53 +30,76 @@ export const defaultCliDeps: CliDeps = {
   readdir: (path) => readdir(path),
   writeFile: (path, content) => writeFile(path, content, "utf8"),
   log: (message) => console.log(message),
+  mkdir: async (path) => {
+    await mkdir(path, { recursive: true });
+  },
+  env: process.env,
 };
 
 const USAGE = [
-  "usage: evalrun run <dataset.yaml> --replay <fixtures-dir> [--report <out.html>] [--threshold <n>]",
-  "       evalrun compare a.yaml b.yaml --replay <fixtures-dir> [--report <out.html>] [--threshold <n>]",
+  "usage: evalrun run <dataset.yaml> <answers> [--report <out.html>] [--threshold <n>]",
+  "       evalrun compare a.yaml b.yaml <answers> [--report <out.html>] [--threshold <n>]",
+  "answers: --replay <fixtures-dir>                  only recorded answers",
+  "         --record <fixtures-dir> --model <name>   ask the server for the missing ones and record them",
+  "         [--input-price <usd>] [--output-price <usd>]   per million tokens",
+  "The server is EVALRUN_BASE_URL, with the OpenAI chat completions API; its key is EVALRUN_API_KEY.",
 ].join("\n");
 
 interface CliArgs {
   command: string;
   positionals: string[];
   replay: string | undefined;
+  record: string | undefined;
+  model: string | undefined;
+  inputPrice: number;
+  outputPrice: number;
   report: string | undefined;
   threshold: number | undefined;
 }
 
+const TEXT_FLAGS = new Set(["--replay", "--record", "--model", "--report"]);
+const NUMBER_FLAGS = new Map([
+  ["--threshold", { max: 1, expected: "a number between 0 and 1" }],
+  ["--input-price", { max: 1_000_000, expected: "a non-negative number" }],
+  ["--output-price", { max: 1_000_000, expected: "a non-negative number" }],
+]);
+
 function parseArgs(argv: readonly string[]): CliArgs {
-  const command = argv[0] ?? "";
   const positionals: string[] = [];
-  let replay: string | undefined;
-  let report: string | undefined;
-  let threshold: number | undefined;
+  const texts = new Map<string, string>();
+  const numbers = new Map<string, number>();
   for (let i = 1; i < argv.length; i += 1) {
     const arg = argv[i] ?? "";
-    if (arg === "--replay" || arg === "--report") {
-      const value = argv[i + 1];
-      if (value === undefined) {
-        throw new EvalRunError("EVALRUN_USAGE", `${arg} requires a value\n${USAGE}`);
-      }
-      i += 1;
-      if (arg === "--replay") replay = value;
-      else report = value;
-    } else if (arg === "--threshold") {
-      const value = argv[i + 1];
-      const parsed = Number(value);
-      if (value === undefined || !Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
-        throw new EvalRunError(
-          "EVALRUN_USAGE",
-          `--threshold requires a number between 0 and 1\n${USAGE}`,
-        );
-      }
-      i += 1;
-      threshold = parsed;
-    } else {
+    const number = NUMBER_FLAGS.get(arg);
+    if (number === undefined && !TEXT_FLAGS.has(arg)) {
       positionals.push(arg);
+      continue;
+    }
+    i += 1;
+    const value = argv[i];
+    if (number !== undefined) {
+      const parsed = Number(value);
+      if (value === undefined || !(parsed >= 0 && parsed <= number.max)) {
+        throw new EvalRunError("EVALRUN_USAGE", `${arg} requires ${number.expected}\n${USAGE}`);
+      }
+      numbers.set(arg, parsed);
+    } else if (value === undefined) {
+      throw new EvalRunError("EVALRUN_USAGE", `${arg} requires a value\n${USAGE}`);
+    } else {
+      texts.set(arg, value);
     }
   }
-  return { command, positionals, replay, report, threshold };
+  return {
+    command: argv[0] ?? "",
+    positionals,
+    replay: texts.get("--replay"),
+    record: texts.get("--record"),
+    model: texts.get("--model"),
+    inputPrice: numbers.get("--input-price") ?? 0,
+    outputPrice: numbers.get("--output-price") ?? 0,
+    report: texts.get("--report"),
+    threshold: numbers.get("--threshold"),
+  };
 }
 
 async function readDataset(deps: CliDeps, path: string): Promise<Dataset> {
@@ -104,6 +132,40 @@ async function loadFixtures(deps: CliDeps, dir: string): Promise<FixtureRecord[]
   return records;
 }
 
+async function openProvider(args: CliArgs, deps: CliDeps): Promise<Provider> {
+  const { replay, record, model } = args;
+  if ((replay === undefined) === (record === undefined)) {
+    throw new EvalRunError(
+      "EVALRUN_USAGE",
+      `${args.command} requires either --replay or --record\n${USAGE}`,
+    );
+  }
+  if (replay !== undefined) return createReplayProvider(await loadFixtures(deps, replay));
+  const dir = record ?? "";
+  const baseUrl = deps.env?.EVALRUN_BASE_URL;
+  if (model === undefined || !baseUrl) {
+    throw new EvalRunError(
+      "EVALRUN_USAGE",
+      `--record requires --model and the EVALRUN_BASE_URL variable\n${USAGE}`,
+    );
+  }
+  const live = createOpenAiProvider({
+    baseUrl,
+    model,
+    apiKey: deps.env?.EVALRUN_API_KEY ?? "",
+    inputPrice: args.inputPrice,
+    outputPrice: args.outputPrice,
+  });
+  try {
+    await deps.mkdir?.(dir);
+  } catch {
+    throw new EvalRunError("EVALRUN_IO", `cannot create fixture directory ${dir}`);
+  }
+  return createFillingProvider(await loadFixtures(deps, dir), live, (key, fixture) =>
+    deps.writeFile(`${dir}/${key.replace(":", "-")}.json`, `${JSON.stringify(fixture, null, 2)}\n`),
+  );
+}
+
 function buildOptions(threshold: number | undefined, judge: Judge): RunOptions {
   const options: RunOptions = { judge };
   if (threshold !== undefined) options.threshold = threshold;
@@ -115,14 +177,8 @@ async function commandRun(args: CliArgs, deps: CliDeps): Promise<number> {
   if (datasetPath === undefined) {
     throw new EvalRunError("EVALRUN_USAGE", `run requires a dataset path\n${USAGE}`);
   }
-  if (args.replay === undefined) {
-    throw new EvalRunError(
-      "EVALRUN_USAGE",
-      "run requires --replay <fixtures-dir>; provider calls use recorded fixtures only",
-    );
-  }
   const dataset = await readDataset(deps, datasetPath);
-  const provider = createReplayProvider(await loadFixtures(deps, args.replay));
+  const provider = await openProvider(args, deps);
   const options = buildOptions(args.threshold, createJudge(provider));
   const run = await runDataset(dataset, provider, options);
   if (args.report !== undefined) {
@@ -140,15 +196,9 @@ async function commandCompare(args: CliArgs, deps: CliDeps): Promise<number> {
   if (pathA === undefined || pathB === undefined) {
     throw new EvalRunError("EVALRUN_USAGE", `compare requires two dataset paths\n${USAGE}`);
   }
-  if (args.replay === undefined) {
-    throw new EvalRunError(
-      "EVALRUN_USAGE",
-      "compare requires --replay <fixtures-dir>; provider calls use recorded fixtures only",
-    );
-  }
   const datasetA = await readDataset(deps, pathA);
   const datasetB = await readDataset(deps, pathB);
-  const provider = createReplayProvider(await loadFixtures(deps, args.replay));
+  const provider = await openProvider(args, deps);
   const options = buildOptions(args.threshold, createJudge(provider));
   const comparison = await compareDatasets(datasetA, datasetB, provider, options);
   if (args.report !== undefined) {
@@ -162,8 +212,9 @@ async function commandCompare(args: CliArgs, deps: CliDeps): Promise<number> {
 
 /**
  * Runs the eval CLI. `run` executes one dataset; `compare` runs two prompt
- * versions. `--replay <dir>` is required: provider calls are answered from
- * recorded fixtures only. The exit code is 0 on success, 1 when the pass
+ * versions. With `--replay <dir>` the answers come from recorded fixtures only;
+ * with `--record <dir>` the missing ones are asked to a live server and
+ * recorded. The exit code is 0 on success, 1 when the pass
  * rate falls below the configured threshold and 2 on usage or data errors.
  *
  * @param argv - The CLI arguments without the executable name.

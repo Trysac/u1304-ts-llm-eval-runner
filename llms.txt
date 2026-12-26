@@ -1,6 +1,6 @@
 # @trysac/ts-llm-eval-runner
 
-> Node CLI and TypeScript library that runs prompt evals from YAML datasets with deterministic assertions, optional LLM judge, cost and latency per case and an HTML report. Provider calls in the CLI are replayed from recorded fixtures. MIT.
+> Node CLI and TypeScript library that runs prompt evals from YAML datasets with deterministic assertions, optional LLM judge, cost and latency per case and an HTML report. Answers are recorded from any server with the OpenAI chat completions API and replayed offline. MIT.
 
 ## Docs
 

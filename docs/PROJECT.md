@@ -9,7 +9,7 @@ Node CLI that runs prompt evals from YAML datasets with deterministic assertions
 In scope:
 
 - YAML datasets with cases, variables and assertions: `equals`, `contains`, `regex`, `json-schema`, `max-length` and optional `judge`.
-- Replay-only provider calls in the CLI, with recorded fixtures and a loud failure on a missing fixture.
+- Recording from a server with the OpenAI chat completions API, and offline replay with a loud failure on a missing fixture.
 - Recorded judge verdicts for judge assertions in tests and offline runs.
 - `run` for one dataset and `compare` for two prompt versions, with pass rate, cost and latency deltas per case.
 - HTML reports and non-zero exit codes when the pass rate falls below the configured threshold.
@@ -17,7 +17,7 @@ In scope:
 
 Out of scope:
 
-- Live model or remote service calls from the CLI or the test suite.
+- Live model or remote service calls from the test suite.
 - Full YAML support: flow style, anchors, aliases and multi-line scalars are not implemented.
 - JSON Schema features outside the supported subset `type`, `required`, `properties`, `items` and `integer`.
 - A hosted service, database, user accounts or authentication.

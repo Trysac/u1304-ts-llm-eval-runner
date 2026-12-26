@@ -27,6 +27,7 @@ The repository contains one local Vitest suite. There is no separate conformance
 ## Test files
 
 - `test/assertions.test.ts` covers `evaluateAssertion` for `equals`, `contains`, `regex`, `json-schema`, `max-length` and `judge`; a `judge` assertion without a judge throws; judge detail strings truncate to 200 characters plus an ellipsis; outputs above 1,000,000 characters throw; `validateAgainstJsonSchema` covers nested objects and arrays, wrong top-level types, missing required fields and the depth limit.
+- `test/openai.test.ts` covers the live provider and `--record` against a server on the same machine: the request it sends, cost, every failure, no key in messages or fixtures, resumed recordings and the replay afterwards.
 - `test/cli.test.ts` covers `runCli` with in-memory `CliDeps` over `test/fixtures/dataset.yaml`, `dataset-b.yaml`, `judge.yaml` and recorded replay fixtures: successful run exit code 0, HTML report writing, threshold exit code 1, `--threshold` override, judge datasets, usage and data errors with exit code 2, unknown commands, IO and fixture errors, two-version comparison and delta reports, identical comparison exit code 0, and the `src/bin.ts` entry point when executed as `bin.js`.
 - `test/compare.test.ts` covers `compareDatasets` for per-case pass, cost and latency deltas between two prompt versions, and zero deltas when both datasets are identical.
 

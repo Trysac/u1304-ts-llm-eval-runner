@@ -13,3 +13,7 @@ Implement a purpose-built block-style YAML subset parser in the TypeScript stand
 ## Consequences
 
 No js-yaml: only block mappings, block sequences, quoted/plain scalars and comments are supported (no flow style, anchors or multi-line scalars), which is documented as a limitation. All tests run offline against fixtures under test/fixtures/, CI needs no network or model access, and the replay store is capped at 10,000 entries with prompt and output size limits enforced by the library's typed error.
+
+## Update of 2026-12-26
+
+The CLI can now record: `--record` asks a live server for the answers without a fixture. The default stays the same: `--replay` never makes a call, and the tests never reach a live model. `package.json` has the `bin` field.
